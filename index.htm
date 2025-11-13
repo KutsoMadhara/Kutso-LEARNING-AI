@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kutso AI Chat</title>
+    <!-- 1. Load Tailwind CSS for styling --><script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom scrollbar for chat area */
+        #chat-messages::-webkit-scrollbar {
+            width: 8px;
+        }
+        #chat-messages::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        #chat-messages::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 4px;
+        }
+        #chat-messages::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+
+        /* Typing indicator animation */
+        @keyframes typing {
+            0% { transform: translateY(0); opacity: 0.5; }
+            25% { transform: translateY(-2px); opacity: 1; }
+            50% { transform: translateY(0); opacity: 0.5; }
+            100% { transform: translateY(0); opacity: 0.5; }
+        }
+
+        .typing-indicator span {
+            animation: typing 1s infinite ease-in-out;
+        }
+
+        .typing-indicator span:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .typing-indicator span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        /* Pulse animation for image processing */
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.6;
+            }
+        }
+
+        .image-processing-pulse {
+            animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased bg-gray-100 flex flex-col h-screen">
+
+    <!-- Header --><header class="bg-blue-600 text-white p-4 shadow-md z-10">
+        <h1 class="text-2xl font-bold text-center">🤖 Kutso AI Learning Partner</h1>
+    </header>
+
+    <!-- Chat Messages Area --><main id="chat-messages" class="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8 space-y-4">
+        <!-- Messages will be added here by JavaScript --><div class="flex justify-start">
+            <div class="bg-gray-200 text-gray-900 rounded-lg p-3 max-w-[70%] shadow">
+                Hello! How can I help you today? You can also upload an image!
+            </div>
+        </div>
+    </main>
+
+    <!-- Message Input Form --><footer class="p-4 md:p-6 lg:p-8 bg-white border-t border-gray-200 shadow-inner z-10">
+        <form id="chat-form" class="flex items-center space-x-4">
+            <!-- Image Upload Button and Input --><label for="image-upload" class="flex-shrink-0 bg-gray-200 text-gray-700 rounded-full p-3 hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2 transition-colors cursor-pointer" aria-label="Upload image">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+                <input type="file" id="image-upload" accept="image/*" class="hidden">
+            </label>
+
+            <input
+                type="text"
+                id="prompt-input"
+                placeholder="Type your message here..."
+                autocomplete="off"
+                class="flex-1 w-full px-4 py-3 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-shadow"
+            />
+            <button
+                type="submit"
+                id="send-button"
+                class="flex-shrink-0 bg-blue-600 text-white rounded-full p-3 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors"
+                aria-label="Send message"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 transform rotate-90" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+                </svg>
+            </button>
+        </form>
+        <div id="image-preview-container" class="mt-2 hidden">
+            <span class="text-sm text-gray-600 mr-2">Image to send:</span>
+            <img id="image-preview" src="#" alt="Image Preview" class="max-h-24 rounded-lg shadow-md inline-block align-middle border border-gray-300"/>
+            <button id="clear-image" class="ml-2 text-red-500 hover:text-red-700 focus:outline-none" aria-label="Remove image">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const chatForm = document.getElementById('chat-form');
+            const promptInput = document.getElementById('prompt-input');
+            const sendButton = document.getElementById('send-button');
+            const chatMessages = document.getElementById('chat-messages');
+            const imageUpload = document.getElementById('image-upload');
+            const imagePreviewContainer = document.getElementById('image-preview-container');
+            const imagePreview = document.getElementById('image-preview');
+            const clearImageButton = document.getElementById('clear-image');
+
+            // ⬇️⬇️⬇️ PASTE YOUR GOOGLE AI API KEY IN THE QUOTES BELOW ⬇️⬇️⬇️
+            const apiKey = "AIzaSyDZmGtd-bVftVAev0Hkq_l7MZFcWUPBoh4"; // <--- IMPORTANT!
+            // ⬆️⬆️⬆️ PASTE YOUR GOOGLE AI API KEY IN THE QUOTES ABOVE ⬆️⬆️⬆️
+
+            const modelName = 'gemini-2.5-flash-preview-09-2025'; // For multimodal (text+image)
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+
+            let chatHistory = [];
+            let currentImageFile = null; // Stores the image file to be sent
+
+            /**
+             * Implements exponential backoff for fetch requests.
+             * @param {string} url - The URL to fetch.
+             * @param {object} options - The fetch options.
+             * @param {number} retries - The number of retries.
+             * @param {number} delay - The initial delay in ms.
+             * @returns {Promise<Response>} - The fetch response.
+             */
+            async function fetchWithRetry(url, options, retries = 3, delay = 1000) {
+                try {
+                    return await fetch(url, options);
+                } catch (error) {
+                    if (retries > 0) {
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        return fetchWithRetry(url, options, retries - 1, delay * 2);
+                    }
+                    throw error;
+                }
+            }
+
+            /**
+             * Converts a File object to a base64 string.
+             * @param {File} file - The image file.
+             * @returns {Promise<string>} - Base64 encoded string.
+             */
+            function fileToBase64(file) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result.split(',')[1]); // Get base64 part
+                    reader.onerror = error => reject(error);
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            // Handle image file selection
+            imageUpload.addEventListener('change', (event) => {
+                const file = event.target.files[0];
+                if (file) {
+                    currentImageFile = file;
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        imagePreview.src = e.target.result;
+                        imagePreviewContainer.classList.remove('hidden');
+                    };
+                    reader.readAsDataURL(file);
+                } else {
+                    currentImageFile = null;
+                    imagePreviewContainer.classList.add('hidden');
+                    imagePreview.src = '#';
+                }
+            });
+
+            // Handle clearing the image
+            clearImageButton.addEventListener('click', () => {
+                currentImageFile = null;
+                imageUpload.value = ''; // Clear the input as well
+                imagePreviewContainer.classList.add('hidden');
+                imagePreview.src = '#';
+            });
+
+
+            chatForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                
+                const prompt = promptInput.value.trim();
+                if (!prompt && !currentImageFile) return; // Don't send empty messages or no image
+
+                // Add user's message/image to the chat
+                addMessageToChat(prompt, 'user', currentImageFile);
+                
+                // Prepare payload parts
+                const contents = [];
+                const userMessageParts = [];
+
+                if (currentImageFile) {
+                    // Add image part
+                    const imageBase64 = await fileToBase64(currentImageFile);
+                    userMessageParts.push({
+                        "inline_data": {
+                            "mime_type": currentImageFile.type,
+                            "data": imageBase64
+                        }
+                    });
+                }
+                if (prompt) {
+                    // Add text part
+                    userMessageParts.push({ "text": prompt });
+                }
+                
+                contents.push({ role: "user", parts: userMessageParts });
+                chatHistory.push(...contents); // Add to local history
+
+                // Clear input fields and reset image
+                promptInput.value = '';
+                currentImageFile = null;
+                imageUpload.value = '';
+                imagePreviewContainer.classList.add('hidden');
+                imagePreview.src = '#';
+
+                sendButton.disabled = true; // Disable button while AI is thinking
+
+                // Add a "thinking" bubble with typing indicator
+                const thinkingBubble = addMessageToChat('', 'ai', null, true); // No message, just thinking indicator
+
+                try {
+                    const payload = {
+                        contents: chatHistory, // Send full history for context
+                        // You can add safetySettings or generationConfig here if needed
+                    };
+                    
+                    const response = await fetchWithRetry(apiUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify(payload),
+                    });
+
+                    if (!response.ok) {
+                        let errorText = `Error: ${response.status} ${response.statusText}.`;
+                        if(response.status === 403) {
+                            errorText = "Error: API Key is invalid or not enabled for the Gemini API. (403)";
+                        }
+                        try {
+                            const errorData = await response.json();
+                            errorText += ` ${errorData.error.message || ''}`;
+                        } catch (e) {
+                            // Ignore if response is not JSON
+                        }
+                        
+                        thinkingBubble.textContent = errorText;
+                        thinkingBubble.classList.remove('typing-indicator'); // Remove typing animation
+                        thinkingBubble.classList.add('bg-red-200', 'text-red-900');
+                        chatHistory.pop(); // Remove failed prompt from history
+                        return;
+                    }
+
+                    const data = await response.json();
+                    
+                    if (!data.candidates || !data.candidates[0].content || !data.candidates[0].content.parts[0].text) {
+                        throw new Error('Invalid response structure from API');
+                    }
+                    
+                    const aiResponse = data.candidates[0].content.parts[0].text;
+                    
+                    // Remove the "thinking" bubble and add the actual AI response
+                    thinkingBubble.parentNode.removeChild(thinkingBubble);
+                    addMessageToChat(aiResponse, 'ai');
+
+                    // Add AI response to history
+                    chatHistory.push({ role: "model", parts: [{ text: aiResponse }] });
+
+                } catch (error) {
+                    console.error('Fetch error:', error);
+                    thinkingBubble.textContent = `Sorry, I couldn't connect to the AI. Error: ${error.message}`;
+                    thinkingBubble.classList.remove('typing-indicator'); // Remove typing animation
+                    thinkingBubble.classList.add('bg-red-200', 'text-red-900');
+                    chatHistory.pop(); // Remove failed prompt from history
+                } finally {
+                    sendButton.disabled = false;
+                    promptInput.focus();
+                }
+            });
+
+            /**
+             * Adds a new message bubble to the chat window, with optional image preview and animations.
+             * @param {string} message - The message text.
+             * @param {'user' | 'ai'} sender - The sender of the message.
+             * @param {File | null} [imageFile=null] - The image file object if sending an image.
+             * @param {boolean} [isThinking=false] - If true, style as a "thinking" bubble with typing animation.
+             * @returns {HTMLElement} The new message bubble element.
+             */
+            function addMessageToChat(message, sender, imageFile = null, isThinking = false) {
+                const messageWrapper = document.createElement('div');
+                messageWrapper.classList.add('flex', 'mb-2', 'transition-all', 'duration-300', 'ease-in-out');
+
+                const messageContent = document.createElement('div');
+                messageContent.classList.add('rounded-lg', 'p-3', 'max-w-[70%]', 'shadow', 'text-left', 'break-words', 'relative', 'overflow-hidden');
+
+                if (sender === 'user') {
+                    messageWrapper.classList.add('justify-end');
+                    messageContent.classList.add('bg-blue-600', 'text-white');
+                } else { // AI
+                    messageWrapper.classList.add('justify-start');
+                    if (isThinking) {
+                        messageContent.classList.add('bg-gray-200', 'text-gray-500', 'italic', 'typing-indicator');
+                        messageContent.innerHTML = '<span>.</span><span>.</span><span>.</span>';
+                    } else {
+                        messageContent.classList.add('bg-gray-200', 'text-gray-900');
+                        messageContent.innerHTML = message.replace(/\n/g, '<br>');
+                    }
+                }
+
+                if (imageFile) {
+                    const imgContainer = document.createElement('div');
+                    imgContainer.classList.add('mb-2', 'rounded-lg', 'overflow-hidden', 'relative', 'image-processing-pulse'); // Add pulse animation
+                    
+                    const imgElement = document.createElement('img');
+                    imgElement.src = URL.createObjectURL(imageFile);
+                    imgElement.alt = "Uploaded image";
+                    imgElement.classList.add('max-w-full', 'h-auto', 'rounded-lg', 'border', 'border-gray-300');
+                    imgContainer.appendChild(imgElement);
+                    messageContent.prepend(imgContainer); // Add image before text
+
+                    // Remove pulse animation after image is loaded or processed (visually)
+                    imgElement.onload = () => {
+                         setTimeout(() => { // Give it a short delay for visual effect
+                            imgContainer.classList.remove('image-processing-pulse');
+                        }, 500);
+                    };
+                }
+
+                if (message && !isThinking) { // Only add text if not thinking bubble
+                     const textSpan = document.createElement('span');
+                     textSpan.innerHTML = message.replace(/\n/g, '<br>');
+                     messageContent.appendChild(textSpan);
+                }
+                
+                messageWrapper.appendChild(messageContent);
+                chatMessages.appendChild(messageWrapper);
+                
+                // Auto-scroll to the bottom with smooth animation
+                chatMessages.scrollTo({
+                    top: chatMessages.scrollHeight,
+                    behavior: 'smooth'
+                });
+
+                return messageContent; // Return the content element to update it later
+            }
+        });
+    </script>
+</body>
+</html>
